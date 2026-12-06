@@ -66,7 +66,7 @@ def friendly(text):
         ('confirm your age', '연령 제한 영상입니다. 로그인 없이 자막을 가져올 수 없습니다.'),
         ('age-restricted', '연령 제한 영상입니다. 로그인 없이 자막을 가져올 수 없습니다.'),
         ('made for kids', '아동용(어린이 보호) 영상으로 제한되어 자막을 가져올 수 없습니다.'),
-        ("not a bot", 'YouTube가 GitHub 서버 접속을 봇으로 판단해 차단했습니다. 잠시 후 다시 시도하거나 로컬 모드를 이용하세요.'),
+        ("not a bot", 'YouTube가 GitHub 서버 접속을 봇으로 판단해 차단했습니다. 잠시 후 다시 시도하거나 "내 PC 러너"·로컬 모드를 이용하세요.'),
         ('http error 429', 'YouTube 요청 제한(429)에 걸렸습니다. 잠시 후 URL 수를 줄여 다시 시도하세요.'),
         ('private video', '비공개 영상입니다.'),
         ('video unavailable', '영상을 볼 수 없습니다(삭제·비공개·지역 제한 등).'),
