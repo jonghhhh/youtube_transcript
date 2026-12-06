@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>YouTube 자막 일괄 수집기 · GitHub Actions</title>
+<style>
+:root{
+  --navy:#0b2550;--navy2:#123a78;--blue:#2563eb;--blue-d:#1d4ed8;--blue-l:#dbeafe;--blue-xl:#eff6ff;
+  --sky:#38bdf8;--ink:#0f1f3a;--muted:#5b6b84;--line:#d9e3f1;--bg:#f2f6fc;--card:#fff;
+  --ok:#0f8a5f;--ok-bg:#e3f7ee;--warn:#b26b00;--warn-bg:#fff4dc;--err:#c0352b;--err-bg:#fde9e7;--gray-bg:#eef2f7;
+  --r:14px;--shadow:0 1px 2px #0b25500a,0 6px 20px #0b25500d;
+  font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',system-ui,-apple-system,sans-serif;
+  color:var(--ink);background:var(--bg);line-height:1.6;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;display:flex;min-height:100vh}
+a{color:var(--blue)}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{letter-spacing:-.4px;margin:0}
+code,kbd{font-family:ui-monospace,'Cascadia Code',Consolas,monospace;font-size:.88em;background:var(--blue-xl);color:var(--blue-d);padding:1px 6px;border-radius:5px}
+[hidden]{display:none!important}
+
+/* ── Sidebar ── */
+.sidebar{position:sticky;top:0;height:100vh;width:300px;flex:none;overflow-y:auto;color:#dbe7ff;
+  background:linear-gradient(185deg,var(--navy) 0%,var(--navy2) 100%);padding:22px 18px 18px;display:flex;flex-direction:column;gap:18px}
+.brand{display:flex;gap:11px;align-items:center}
+.logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,var(--sky),var(--blue));display:grid;place-items:center;box-shadow:0 4px 14px #2563eb66;flex:none}
+.logo svg{width:22px;height:22px}
+.brand b{display:block;color:#fff;font-size:16px;line-height:1.25}
+.brand small{color:#9fb7e3;font-size:11.5px;letter-spacing:.4px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;padding:8px 11px;border-radius:9px;color:#c9d8f5;text-decoration:none;font-size:14px}
+.nav a:hover,.nav a.active{background:#ffffff17;color:#fff}
+.nav .num{width:20px;height:20px;border-radius:6px;background:#ffffff1c;display:grid;place-items:center;font-size:11px;font-weight:700}
+.side-card{background:#ffffff10;border:1px solid #ffffff1f;border-radius:12px;padding:14px}
+.side-card h3{font-size:13px;color:#fff;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.side-card label{display:block;font-size:11.5px;color:#a9bfe6;margin:9px 0 4px}
+.side-card input{width:100%;background:#0a1f45;border:1px solid #2a4e8f;border-radius:8px;padding:8px 10px;color:#fff;font-size:13px}
+.side-card input:focus{outline:2px solid var(--sky);outline-offset:1px}
+.side-card .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.side-card .hint{font-size:11.5px;color:#9fb7e3;margin:8px 0 0;line-height:1.5}
+.side-card .hint a{color:#9fd3ff}
+.side-card button{width:100%;margin-top:11px}
+.conn{display:flex;align-items:center;gap:7px;font-size:12px;padding:7px 10px;border-radius:8px;background:#0a1f45;margin-top:10px}
+.dot{width:8px;height:8px;border-radius:50%;background:#7b8db0;flex:none}
+.conn.ok .dot{background:#34d399;box-shadow:0 0 0 3px #34d39933}
+.conn.bad .dot{background:#f87171;box-shadow:0 0 0 3px #f8717133}
+.side-foot{margin-top:auto;font-size:11.5px;color:#8ea6d4;line-height:1.6}
+.side-foot a{color:#b7d4ff}
+.eye{background:none!important;border:0!important;color:#9fb7e3!important;width:auto!important;margin:0!important;padding:0 2px!important;font-size:11.5px!important}
+
+/* ── Main ── */
+.main{flex:1;min-width:0;padding:30px 38px 60px;max-width:1180px}
+.topbar{display:none}
+.hero{background:linear-gradient(120deg,#1e40af 0%,#2563eb 55%,#38bdf8 130%);color:#fff;border-radius:18px;padding:28px 30px;position:relative;overflow:hidden;box-shadow:0 10px 30px #2563eb33}
+.hero:after{content:'';position:absolute;right:-60px;top:-60px;width:260px;height:260px;border-radius:50%;background:#ffffff14}
+.hero .eyebrow{font-size:11.5px;letter-spacing:2px;font-weight:700;color:#bfe3ff}
+.hero h1{font-size:28px;margin:6px 0 6px}
+.hero p{margin:0;color:#e0edff;max-width:720px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px;position:relative;z-index:1}
+.step{background:#ffffff1f;border:1px solid #ffffff33;border-radius:12px;padding:12px 14px;font-size:13.5px}
+.step b{display:block;font-size:14.5px;margin-bottom:2px}
+.step .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#fff;color:var(--blue-d);font-weight:800;font-size:12px;margin-right:6px}
+.notice{display:flex;gap:12px;background:var(--warn-bg);border:1px solid #f3d595;border-radius:var(--r);padding:14px 16px;margin:18px 0 0;font-size:13.8px}
+.notice .ic{font-size:18px;line-height:1.3}
+.notice ul{margin:4px 0 0;padding-left:18px}
+.notice li{margin:2px 0}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin:18px 0;box-shadow:var(--shadow);scroll-margin-top:16px}
+.panel-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.panel-h h2{font-size:18.5px;display:flex;align-items:center;gap:10px}
+.badge-n{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--blue-l);color:var(--blue-d);font-size:13px;font-weight:800}
+.muted{color:var(--muted)}
+small,.small{font-size:12.5px}
+.flex{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.between{justify-content:space-between}
+
+textarea#urls{width:100%;min-height:200px;resize:vertical;border:1.5px solid var(--line);border-radius:10px;padding:13px 14px;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.75;background:#fbfdff}
+textarea:focus,select:focus,input:focus{outline:2px solid #93c5fd;outline-offset:1px;border-color:var(--blue)}
+.counter{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;padding:3px 10px;border-radius:30px;background:var(--gray-bg);color:var(--muted);font-weight:600;white-space:nowrap}
+.chip.blue{background:var(--blue-l);color:var(--blue-d)}
+.chip.red{background:var(--err-bg);color:var(--err)}
+.chip.amber{background:var(--warn-bg);color:var(--warn)}
+.chip.green{background:var(--ok-bg);color:var(--ok)}
+.meter{height:6px;border-radius:9px;background:var(--gray-bg);overflow:hidden;margin:10px 0 4px}
+.meter i{display:block;height:100%;background:var(--blue);width:0;transition:width .25s}
+.meter.over i{background:var(--err)}
+.opts{display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:14px 16px;background:var(--blue-xl);border-radius:10px;margin-top:14px}
+.opts label{font-size:14px;display:flex;align-items:center;gap:7px}
+select,.input{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;font-size:14px}
+input[type=checkbox]{accent-color:var(--blue);width:16px;height:16px}
+
+.btn{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:8px 15px;cursor:pointer;font-size:14px;font-weight:650;color:#1c2f52;display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:#9db8e8;background:#f7faff}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.primary:hover:not(:disabled){background:var(--blue-d)}
+.btn.big{padding:12px 22px;font-size:15.5px;border-radius:11px;box-shadow:0 4px 14px #2563eb40}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--err);border-color:#f2c3bf}
+.btn.sm{padding:5px 10px;font-size:12.5px;border-radius:7px}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.side-card .btn{justify-content:center;background:var(--blue);border-color:var(--blue);color:#fff}
+.side-card .btn.alt{background:transparent;border-color:#3b62a8;color:#cfe0ff}
+#message{font-size:13.5px}
+#message.err{color:var(--err)} #message.ok{color:var(--ok)}
+
+/* progress */
+.run-box{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}
+.run-state{display:flex;align-items:center;gap:14px;padding:16px;border-radius:12px;background:var(--blue-xl);border:1px solid var(--blue-l)}
+.run-state.ok{background:var(--ok-bg);border-color:#bfe8d4}
+.run-state.bad{background:var(--err-bg);border-color:#f5c9c4}
+.spinner{width:34px;height:34px;border-radius:50%;border:3.5px solid var(--blue-l);border-top-color:var(--blue);animation:spin 1s linear infinite;flex:none}
+.run-state.ok .spinner,.run-state.bad .spinner,.run-state.idle .spinner{animation:none;border-color:currentColor}
+.run-state.ok .spinner{color:var(--ok);border-top-color:var(--ok)}
+.run-state.bad .spinner{color:var(--err)}
+.run-state.idle .spinner{color:#b9c6da}
+@keyframes spin{to{transform:rotate(360deg)}}
+.run-state b{font-size:16px;display:block}
+.timeline{list-style:none;margin:0;padding:0}
+.timeline li{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:13.5px;color:var(--muted)}
+.timeline .s{width:20px;height:20px;border-radius:50%;border:2px solid #c9d5e6;flex:none;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff}
+.timeline li.done{color:var(--ink)} .timeline li.done .s{background:var(--ok);border-color:var(--ok)}
+.timeline li.now{color:var(--blue-d);font-weight:650} .timeline li.now .s{border-color:var(--blue);border-top-color:transparent;animation:spin 1s linear infinite}
+.timeline li.fail{color:var(--err)} .timeline li.fail .s{background:var(--err);border-color:var(--err)}
+.timeline li.skip .s{background:#c9d5e6}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px;margin-top:12px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;overflow-wrap:anywhere}
+
+/* results */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.stat{border-radius:12px;padding:13px 15px;background:var(--gray-bg)}
+.stat small{display:block;color:var(--muted);font-weight:600}
+.stat strong{font-size:26px;line-height:1.2}
+.stat.b{background:var(--blue-xl)} .stat.b strong{color:var(--blue-d)}
+.stat.g{background:var(--ok-bg)} .stat.g strong{color:var(--ok)}
+.stat.r{background:var(--err-bg)} .stat.r strong{color:var(--err)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters button{border:1.5px solid var(--line);background:#fff;border-radius:30px;padding:5px 12px;font-size:12.5px;font-weight:650;cursor:pointer}
+.filters button.on{background:var(--navy2);color:#fff;border-color:var(--navy2)}
+#search{min-width:220px}
+.cards{display:flex;flex-direction:column;gap:10px}
+.card{display:grid;grid-template-columns:150px 1fr auto;gap:15px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;align-items:start}
+.card:hover{border-color:#b6cbef}
+.thumb{width:150px;aspect-ratio:16/9;border-radius:8px;background:linear-gradient(135deg,#dbe6f7,#eef3fb);object-fit:cover;display:block}
+.thumb.ph{display:grid;place-items:center;color:#8aa0c4;font-size:12px}
+.card h3{font-size:15px;line-height:1.4;margin:1px 0 3px;word-break:break-word}
+.card h3 a{color:var(--ink);text-decoration:none} .card h3 a:hover{color:var(--blue)}
+.meta{font-size:12.5px;color:var(--muted);display:flex;gap:4px 12px;flex-wrap:wrap}
+.excerpt{font-size:13px;color:#33476a;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.reason{font-size:13px;color:var(--err);margin-top:6px;white-space:pre-line}
+.reason.amber{color:var(--warn)}
+.actions{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.st{font-size:12px;font-weight:700;padding:3px 10px;border-radius:30px;text-align:center}
+.st.ok{background:var(--ok-bg);color:var(--ok)} .st.error,.st.invalid{background:var(--err-bg);color:var(--err)}
+.st.no_subtitles,.st.stopped{background:var(--warn-bg);color:var(--warn)} .st.duplicate{background:var(--gray-bg);color:var(--muted)}
+.empty{padding:34px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:12px}
+.drop{border:2px dashed #a9c2ea;border-radius:12px;padding:16px;text-align:center;background:var(--blue-xl);font-size:13.5px;color:#36507d;margin-top:12px}
+.drop.over{background:var(--blue-l);border-color:var(--blue)}
+.dl-bar{display:flex;gap:8px;flex-wrap:wrap;padding:14px;border-radius:12px;background:linear-gradient(90deg,var(--blue-xl),#f8fbff);border:1px solid var(--blue-l);margin-top:14px;align-items:center}
+.history{width:100%;border-collapse:collapse;font-size:13px}
+.history td,.history th{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
+.history th{color:var(--muted);font-weight:600;font-size:12px}
+
+/* guide */
+.guide-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g-card{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:#fbfdff}
+.g-card h3{font-size:15px;margin-bottom:6px;color:var(--navy2)}
+.g-card ol,.g-card ul{margin:6px 0 0;padding-left:20px;font-size:13.8px}
+.g-card li{margin:4px 0}
+details{border:1px solid var(--line);border-radius:10px;padding:11px 15px;margin:8px 0;background:#fff}
+details summary{cursor:pointer;font-weight:650;font-size:14.5px}
+details p,details ul{font-size:13.8px;margin:8px 0 2px}
+details[open] summary{color:var(--blue-d)}
+
+/* viewer */
+dialog{border:0;border-radius:16px;padding:0;width:min(920px,94vw);max-height:90vh;box-shadow:0 20px 60px #0b255055}
+dialog::backdrop{background:#0b255080;backdrop-filter:blur(2px)}
+.dlg-h{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:start;justify-content:space-between;background:var(--blue-xl)}
+.dlg-h h3{font-size:16.5px}
+.dlg-b{padding:16px 20px;overflow:auto;max-height:calc(90vh - 140px)}
+.dlg-b pre{white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:14.5px;line-height:1.85;margin:0}
+.dlg-f{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+mark{background:#fde68a;border-radius:3px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 18px;border-radius:30px;font-size:14px;box-shadow:var(--shadow);z-index:20}
+
+@media(max-width:980px){
+  body{display:block}
+  .sidebar{position:fixed;z-index:30;left:0;transform:translateX(-105%);transition:transform .2s;box-shadow:10px 0 40px #0006}
+  body.side-open .sidebar{transform:none}
+  .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+  .main{padding:16px 14px 50px}
+  .run-box,.guide-grid{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .card{grid-template-columns:96px 1fr}
+  .thumb{width:96px}
+  .actions{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+
+<!-- ═════════════ SIDEBAR ═════════════ -->
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="#fff"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2 9v2h5v-2H6Zm7 0v2h5v-2h-5ZM6 10v2h12v-2H6Z"/></svg></div>
+    <div><b>YouTube 자막 수집기</b><small>GITHUB ACTIONS · YT-DLP</small></div>
+  </div>
+
+  <nav class="nav" id="nav">
+    <a href="#collect"><span class="num">1</span>URL 입력 · 실행</a>
+    <a href="#progress"><span class="num">2</span>진행 상황</a>
+    <a href="#results"><span class="num">3</span>결과 보기 · 저장</a>
+    <a href="#history"><span class="num">⟲</span>최근 실행 기록</a>
+    <a href="#guide"><span class="num">?</span>사용 방법</a>
+    <a href="#token-guide"><span class="num">🔑</span>토큰 발급 방법</a>
+    <a href="#faq"><span class="num">!</span>주의사항 · FAQ</a>
+  </nav>
+
+  <div class="side-card">
+    <h3>GitHub 연결 <button class="eye" id="toggleRepo" type="button">저장소 변경</button></h3>
+    <div id="repoFields" hidden>
+      <div class="row2">
+        <div><label for="owner">소유자</label><input id="owner" value="jonghhhh" autocomplete="off" spellcheck="false"></div>
+        <div><label for="repo">저장소</label><input id="repo" value="youtube_transcript" autocomplete="off" spellcheck="false"></div>
+      </div>
+    </div>
+    <label for="token">GitHub 토큰 (PAT) <button class="eye" id="showToken" type="button">보기</button></label>
+    <input id="token" type="password" placeholder="github_pat_… 또는 ghp_…" autocomplete="off" spellcheck="false">
+    <button class="btn" id="connect" type="button">연결 확인</button>
+    <div class="conn" id="conn"><span class="dot"></span><span id="connText">토큰을 입력하고 연결을 확인하세요</span></div>
+    <p class="hint">🔒 토큰은 이 탭의 메모리에만 있고 저장·전송되지 않습니다(GitHub API 제외). 새로고침하면 지워집니다. <a href="#token-guide">발급 방법 보기</a></p>
+  </div>
+
+  <div class="side-foot">
+    한 번에 최대 <b style="color:#fff">100개 URL</b> · 결과 보관 7일<br>
+    저장소: <a id="repoLink" href="https://github.com/jonghhhh/youtube_transcript" target="_blank" rel="noopener">jonghhhh/youtube_transcript</a><br>
+    Powered by <a href="https://github.com/yt-dlp/yt-dlp" target="_blank" rel="noopener">yt-dlp</a> &amp; GitHub Actions
+  </div>
+</aside>
+
+<!-- ═════════════ MAIN ═════════════ -->
+<main class="main">
+  <div class="topbar">
+    <button class="btn sm" id="menu" type="button">☰ 메뉴 · 토큰 입력</button>
+    <span class="chip blue" id="topConn">미연결</span>
+  </div>
+
+  <section class="hero">
+    <div class="eyebrow">RESEARCH TOOL · NO PC REQUIRED</div>
+    <h1>YouTube 자막 일괄 수집기</h1>
+    <p>URL을 붙여넣고 버튼을 누르면 GitHub 서버(Actions)가 대신 자막과 영상 정보를 수집합니다. 내 PC에 Python을 설치하거나 켜둘 필요가 없습니다.</p>
+    <div class="steps">
+      <div class="step"><span class="n">1</span><b>토큰 연결</b>왼쪽 메뉴에 GitHub 토큰을 붙여넣고 <u>연결 확인</u></div>
+      <div class="step"><span class="n">2</span><b>URL 입력 · 실행</b>한 줄에 하나씩 최대 100개, <u>수집 시작</u> 클릭</div>
+      <div class="step"><span class="n">3</span><b>결과 확인 · 저장</b>완료되면 자동 표시 · 통합 TXT/CSV 저장</div>
+    </div>
+  </section>
+
+  <div class="notice" role="note">
+    <div class="ic">⚠️</div>
+    <div><b>수집이 안 될 수 있는 영상</b>
+      <ul>
+        <li><b>자막(수동·자동)이 없는 영상</b> — 음성 인식은 하지 않으므로 수집할 자막이 없습니다.</li>
+        <li><b>어린이용(아동용으로 설정된) 영상, 연령 제한 영상</b> — 로그인이 필요하거나 자막 접근이 막혀 있어 실패할 수 있습니다.</li>
+        <li>비공개·삭제·멤버십 전용·지역 제한·예정된 라이브 영상, 그리고 YouTube가 GitHub 서버 접속을 일시 제한할 때.</li>
+      </ul>
+      실패한 영상도 결과에 <b>이유와 함께</b> 기록되고, 나머지 영상은 계속 처리됩니다. · <b>1회 입력은 최대 100개 URL</b>로 제한됩니다.
+    </div>
+  </div>
+
+  <!-- 1. COLLECT -->
+  <section class="panel" id="collect">
+    <div class="panel-h">
+      <h2><span class="badge-n">1</span>영상 URL 입력</h2>
+      <div class="counter" id="counter"><span class="chip">0 / 100</span></div>
+    </div>
+    <textarea id="urls" spellcheck="false" aria-label="YouTube 영상 URL, 한 줄에 하나" placeholder="한 줄에 하나씩 붙여넣으세요 (최대 100개)&#10;https://www.youtube.com/watch?v=...&#10;https://youtu.be/...&#10;https://www.youtube.com/shorts/..."></textarea>
+    <div class="meter" id="meter"><i></i></div>
+    <div class="flex between">
+      <small class="muted">일반 영상 · youtu.be · Shorts · 라이브 링크 지원 · 재생목록/채널 링크는 지원하지 않음 · 중복은 자동 제외</small>
+      <div class="flex"><button class="btn sm" id="example" type="button">예시 5편 넣기</button><button class="btn sm" id="tidy" type="button">정리(잘못된 줄·중복 삭제)</button><button class="btn sm ghost" id="clear" type="button">비우기</button></div>
+    </div>
+    <div class="opts">
+      <label>자막 언어
+        <select id="language">
+          <option value="ko">한국어 (ko)</option><option value="en">영어 (en)</option><option value="ja">일본어 (ja)</option>
+          <option value="zh-Hans">중국어 간체 (zh-Hans)</option><option value="zh-Hant">중국어 번체 (zh-Hant)</option>
+          <option value="es">스페인어 (es)</option><option value="fr">프랑스어 (fr)</option><option value="de">독일어 (de)</option>
+          <option value="custom">직접 입력…</option>
+        </select>
+      </label>
+      <input class="input" id="custom" aria-label="언어 코드" placeholder="예: vi, id, pt-BR" maxlength="30" size="12" hidden>
+      <label><input type="checkbox" id="timestamps"> 시간 정보 포함 <span class="muted small">[00:01:23.000]</span></label>
+      <label><input type="checkbox" id="description"> TXT에 영상 설명 포함</label>
+      <label>실행 위치
+        <select id="runner">
+          <option value="github">GitHub 서버 (기본)</option>
+          <option value="self-hosted">내 PC 러너 (self-hosted)</option>
+        </select>
+      </label>
+    </div>
+    <p class="small" id="runnerHint" hidden style="margin:8px 2px 0;color:var(--warn)">내 PC 러너: 미리 <a href="#faq-runner">러너를 등록</a>하고 PC에서 실행해 두어야 합니다. 러너가 꺼져 있으면 작업이 '대기 중'에 머뭅니다.</p>
+    <p class="muted small" style="margin:10px 2px 0">수동(업로더) 자막을 우선 사용하고 없으면 자동 생성 자막을 사용합니다. 자동 자막의 반복 줄은 정리됩니다.</p>
+    <div class="flex" style="margin-top:16px">
+      <button class="btn primary big" id="start" type="button" disabled>▶ 자막 수집 시작</button>
+      <span id="message" role="status" class="muted"></span>
+    </div>
+  </section>
+
+  <!-- 2. PROGRESS -->
+  <section class="panel" id="progress">
+    <div class="panel-h">
+      <h2><span class="badge-n">2</span>진행 상황</h2>
+      <div class="flex">
+        <a class="btn sm" id="runLink" target="_blank" rel="noopener" hidden>GitHub에서 로그 보기 ↗</a>
+        <button class="btn sm" id="unwatch" type="button" hidden title="브라우저의 상태 확인만 멈춥니다. GitHub 작업은 계속 진행됩니다.">감시 중단</button>
+        <button class="btn sm danger" id="cancel" type="button" hidden title="GitHub에서 실행 중인 작업 자체를 취소합니다.">실행 취소</button>
+      </div>
+    </div>
+    <div class="run-box">
+      <div>
+        <div class="run-state idle" id="runState"><div class="spinner"></div><div><b id="runTitle">대기 중</b><span class="muted small" id="runSub">수집을 시작하면 GitHub Actions 진행 상황이 여기에 표시됩니다.</span></div></div>
+        <dl class="kv" id="runKv" hidden>
+          <dt>요청 ID</dt><dd id="kvReq">-</dd>
+          <dt>영상 수</dt><dd id="kvCount">-</dd>
+          <dt>경과 시간</dt><dd id="kvElapsed">-</dd>
+          <dt>예상 소요</dt><dd id="kvEta">-</dd>
+        </dl>
+        <p class="muted small" style="margin-top:12px">💡 이 창을 닫아도 GitHub에서 작업은 계속됩니다. 나중에 <a href="#history">최근 실행 기록</a>에서 결과를 불러올 수 있습니다.</p>
+      </div>
+      <ol class="timeline" id="timeline"></ol>
+    </div>
+  </section>
+
+  <!-- 3. RESULTS -->
+  <section class="panel" id="results">
+    <div class="panel-h">
+      <h2><span class="badge-n">3</span>결과 보기 · 저장</h2>
+      <span class="muted small" id="resultSource"></span>
+    </div>
+    <div id="resultEmpty" class="empty">아직 결과가 없습니다. 수집이 끝나면 자동으로 표시됩니다.<br><small>GitHub에서 직접 받은 ZIP 파일을 아래에 끌어다 놓아도 결과를 볼 수 있습니다.</small></div>
+    <div id="resultBody" hidden>
+      <div class="stats">
+        <div class="stat b"><small>전체</small><strong id="sTotal">0</strong></div>
+        <div class="stat g"><small>성공</small><strong id="sOk">0</strong></div>
+        <div class="stat r"><small>실패 · 자막 없음 · 기타</small><strong id="sBad">0</strong></div>
+        <div class="stat"><small>수집 글자 수</small><strong id="sChars">0</strong></div>
+      </div>
+      <div class="notice" id="botWarn" hidden style="margin:0 0 14px;background:var(--err-bg);border-color:#f5c9c4"><div class="ic">🚫</div><div><b><span id="botCount">0</span>개 영상이 YouTube의 '봇 확인'으로 차단되었습니다.</b><br>YouTube가 GitHub 서버(데이터센터 IP)의 접속을 막은 경우로, 영상 자체의 문제가 아닙니다. 시간을 두고 다시 실행하거나, <b>실행 위치를 '내 PC 러너'</b>로 바꾸거나(<a href="#faq-runner">설정 방법</a>), 로컬 모드를 이용하세요.</div></div>
+      <div class="toolbar">
+        <div class="filters" id="filters">
+          <button class="on" data-f="all" type="button">전체</button><button data-f="ok" type="button">성공</button><button data-f="bad" type="button">실패 · 자막 없음</button><button data-f="skip" type="button">중복 · 잘못된 URL</button>
+        </div>
+        <input class="input" id="search" type="search" placeholder="🔍 제목·채널·자막 내용 검색">
+      </div>
+      <div class="cards" id="cards"></div>
+      <div class="dl-bar">
+        <b style="margin-right:6px">⬇ 저장</b>
+        <button class="btn primary" id="saveAll" type="button">통합 TXT</button>
+        <button class="btn" id="saveCsv" type="button">메타데이터 CSV (엑셀)</button>
+        <button class="btn" id="saveJson" type="button">JSON</button>
+        <button class="btn" id="copyAll" type="button">전체 복사</button>
+        <span class="muted small">TXT·CSV는 UTF-8 BOM으로 저장되어 메모장·엑셀에서 한글이 깨지지 않습니다.</span>
+      </div>
+    </div>
+    <div class="drop" id="drop">📦 GitHub에서 받은 <b>youtube-subtitles.zip</b> 파일을 여기로 끌어다 놓거나 <label style="color:var(--blue);cursor:pointer;text-decoration:underline">파일 선택<input type="file" id="zipFile" accept=".zip,.json" hidden></label> — 자동으로 불러오지 못한 경우 사용하세요.</div>
+  </section>
+
+  <!-- HISTORY -->
+  <section class="panel" id="history">
+    <div class="panel-h">
+      <h2><span class="badge-n">⟲</span>최근 실행 기록</h2>
+      <button class="btn sm" id="loadHistory" type="button">새로고침</button>
+    </div>
+    <p class="muted small" style="margin-top:-6px">최근 7일 안의 실행 결과를 다시 불러올 수 있습니다(결과 보관 기간 7일). 토큰 연결 후 표시됩니다.</p>
+    <div id="historyBody" class="muted small">토큰을 연결하면 표시됩니다.</div>
+  </section>
+
+  <!-- GUIDE -->
+  <section class="panel" id="guide">
+    <div class="panel-h"><h2><span class="badge-n">?</span>사용 방법</h2></div>
+    <div class="guide-grid">
+      <div class="g-card">
+        <h3>① 처음 한 번만: 토큰 준비</h3>
+        <ol>
+          <li>아래 <a href="#token-guide">토큰 발급 방법</a>대로 GitHub 토큰을 만듭니다.</li>
+          <li>왼쪽 메뉴(모바일은 ☰)의 <b>GitHub 토큰</b> 칸에 붙여넣습니다.</li>
+          <li><b>연결 확인</b>을 눌러 초록불(●)이 켜지면 준비 완료.</li>
+        </ol>
+      </div>
+      <div class="g-card">
+        <h3>② URL 넣고 실행</h3>
+        <ol>
+          <li>YouTube 주소를 <b>한 줄에 하나씩</b> 붙여넣습니다(최대 100개).</li>
+          <li>자막 언어를 고르고, 필요하면 <b>시간 정보 포함</b>을 체크합니다.</li>
+          <li><b>▶ 자막 수집 시작</b>을 누릅니다.</li>
+        </ol>
+      </div>
+      <div class="g-card">
+        <h3>③ 기다리기</h3>
+        <ul>
+          <li>서버 준비에 약 <b>30~60초</b>, 이후 영상당 약 <b>8~15초</b>가 걸립니다.<br>(예: 20개 ≈ 5분, 100개 ≈ 20~30분)</li>
+          <li>창을 닫아도 작업은 계속되며, <a href="#history">최근 실행 기록</a>에서 다시 불러올 수 있습니다.</li>
+        </ul>
+      </div>
+      <div class="g-card">
+        <h3>④ 결과 보기 · 저장</h3>
+        <ul>
+          <li>완료되면 결과가 자동으로 표시됩니다. 카드의 <b>자막 보기</b>로 전체 자막을 읽고 검색할 수 있습니다.</li>
+          <li><b>통합 TXT</b>: 모든 영상의 정보+자막 한 파일 · <b>CSV</b>: 제목·채널·게시일·조회수 등 표 · 영상별 <b>TXT</b>도 가능.</li>
+          <li>자동으로 불러오지 못하면 GitHub 실행 페이지 하단 <b>Artifacts</b>에서 ZIP을 받아 위 상자에 끌어다 놓으세요.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="token-guide">
+    <div class="panel-h"><h2><span class="badge-n">🔑</span>토큰(PAT) 발급 방법</h2></div>
+    <div class="guide-grid">
+      <div class="g-card">
+        <h3>권장: Fine-grained 토큰 (안전)</h3>
+        <ol>
+          <li>GitHub 로그인 → <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained token 만들기 ↗</a></li>
+          <li><b>Token name</b>: 예) <code>youtube-subtitles</code> · <b>Expiration</b>: 30일 등 짧게</li>
+          <li><b>Repository access</b> → <i>Only select repositories</i> → <code>youtube_transcript</code> 선택</li>
+          <li><b>Permissions → Repository permissions → Actions</b>: <code>Read and write</code><br><small class="muted">(Metadata: Read-only는 자동 지정됨. 다른 권한은 필요 없음)</small></li>
+          <li><b>Generate token</b> → 표시된 <code>github_pat_…</code> 값을 복사해 왼쪽 입력칸에 붙여넣기</li>
+        </ol>
+      </div>
+      <div class="g-card">
+        <h3>알아두기</h3>
+        <ul>
+          <li>토큰은 <b>비밀번호와 같습니다.</b> 다른 사람과 공유하거나 문서·메신저에 올리지 마세요.</li>
+          <li>이 페이지는 토큰을 저장하지 않습니다. 매번 붙여넣거나 비밀번호 관리자를 이용하세요.</li>
+          <li>저장소에 대한 <b>Actions 실행 권한</b>이 있는 사람의 토큰만 작동합니다. 다른 사람이 쓰려면 이 저장소를 <b>Fork</b>한 뒤 왼쪽 <i>저장소 변경</i>에서 본인 저장소로 바꾸세요.</li>
+          <li>유출이 의심되면 <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">토큰 목록 ↗</a>에서 즉시 삭제(Revoke)하세요.</li>
+          <li>기존 Classic 토큰(<code>ghp_…</code>, <code>repo</code>·<code>workflow</code> 권한)도 작동하지만 권한 범위가 넓어 권장하지 않습니다.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="faq">
+    <div class="panel-h"><h2><span class="badge-n">!</span>주의사항 · 자주 묻는 질문</h2></div>
+    <details open><summary>어떤 영상은 왜 실패하나요?</summary>
+      <ul>
+        <li><b>자막 없음</b>: 선택한 언어의 수동·자동 자막이 모두 없는 영상입니다. 다른 언어를 고르면 될 수도 있습니다(결과 카드에 이용 가능한 언어가 표시됩니다).</li>
+        <li><b>어린이용 영상</b>: '아동용'으로 설정된 영상은 일부 기능이 제한되어 자막을 가져오지 못할 수 있습니다.</li>
+        <li><b>연령 제한 영상</b>: 로그인(성인 인증)이 필요해 수집할 수 없습니다.</li>
+        <li><b>봇 확인 / 429 오류</b>: YouTube가 GitHub 서버의 접속을 제한한 경우입니다. 시간을 두고 다시 실행하거나, <a href="#faq-runner">내 PC 러너</a> 또는 로컬 모드를 이용하세요.</li>
+      </ul>
+    </details>
+    <details><summary>왜 한 번에 100개까지만 되나요?</summary>
+      <p>GitHub 실행 시간 한도(최대 2시간)와 YouTube 요청 제한을 고려한 값입니다. 더 많은 영상은 100개씩 나누어 여러 번 실행하세요. 작업 시간이 한도에 가까워지면 남은 영상은 <b>미처리</b>로 표시되며, 그 URL만 다시 실행하면 됩니다.</p>
+    </details>
+    <details><summary>결과는 어디에 저장되나요? 다른 사람이 볼 수 있나요?</summary>
+      <p>결과는 GitHub 실행 기록의 <b>Artifact(ZIP)</b>로 7일간 보관된 뒤 자동 삭제되며 저장소 파일로 커밋되지 않습니다. 단, <b>공개 저장소</b>에서는 실행 기록(입력 URL 포함)과 Artifact를 다른 GitHub 사용자도 열람할 수 있으니 민감한 목록은 비공개 저장소를 사용하세요.</p>
+    </details>
+    <details><summary>자동으로 결과가 안 뜨면?</summary>
+      <p><b>GitHub에서 로그 보기</b> → 페이지 아래 <b>Artifacts</b>의 <code>youtube-subtitles</code>를 내려받고, 그 ZIP을 결과 영역의 상자에 끌어다 놓으세요. ZIP 안의 <code>all_subtitles.txt</code>를 바로 열어도 됩니다.</p>
+    </details>
+    <details id="faq-runner"><summary>'봇 확인'으로 계속 막힐 때: 내 PC 러너(self-hosted) 설정</summary>
+      <p>YouTube는 GitHub 같은 클라우드 서버의 접속을 '봇 확인'으로 막는 경우가 많습니다. 이때는 같은 웹페이지를 쓰면서 <b>작업만 내 PC에서 실행</b>되도록 GitHub 러너를 내 PC에 등록할 수 있습니다(수집하는 동안 PC가 켜져 있어야 함).</p>
+      <ul>
+        <li>저장소 <b>Settings → Actions → Runners → New self-hosted runner</b> → 운영체제(Windows 등) 선택 → 화면에 나온 명령을 순서대로 실행(다운로드 → <code>config.cmd</code>).</li>
+        <li>PC에 Python 3.10 이상이 설치되어 있어야 합니다. 수집할 때 러너 폴더에서 <code>run.cmd</code>를 실행해 두세요.</li>
+        <li>이 페이지의 <b>실행 위치</b>를 <b>내 PC 러너</b>로 바꾸고 수집을 시작합니다.</li>
+        <li>보안상 self-hosted 러너는 <b>비공개 저장소</b>에서 쓰는 것을 권장합니다.</li>
+      </ul>
+    </details>
+    <details><summary>GitHub에서 계속 막힐 때 대안은?</summary>
+      <p>내 PC에서 직접 실행하는 로컬 모드를 사용할 수 있습니다: 저장소의 <code>youtube_subtitles_server.py</code>와 <code>youtube_subtitles.html</code>을 받아 <code>python -m pip install -U "yt-dlp[default]"</code> 후 <code>python youtube_subtitles_server.py</code>를 실행하세요.</p>
+    </details>
+    <details><summary>이용 시 유의사항</summary>
+      <p>수집한 자막의 저작권은 원저작자에게 있습니다. 연구·학습 등 정당한 범위에서 이용하고 YouTube 서비스 약관을 준수하세요. 자동 자막은 오탈자가 있을 수 있으니 중요한 인용은 영상과 대조하세요.</p>
+    </details>
+  </section>
+</main>
+
+<dialog id="viewer">
+  <div class="dlg-h"><div><h3 id="vTitle"></h3><div class="meta" id="vMeta"></div></div><button class="btn sm" id="vClose" type="button">닫기 ✕</button></div>
+  <div class="dlg-b"><input class="input" id="vSearch" type="search" placeholder="자막 안에서 찾기" style="width:100%;margin-bottom:12px"><pre id="vText"></pre></div>
+  <div class="dlg-f"><button class="btn" id="vCopy" type="button">복사</button><button class="btn primary" id="vSave" type="button">이 영상 TXT 저장</button></div>
+</dialog>
+
+<script>
+'use strict';
+/* ───────── helpers ───────── */
+const $=id=>document.getElementById(id);
+const API='https://api.github.com', MAX_URLS=100, WORKFLOW='extract.yml', ARTIFACT='youtube-subtitles';
+const EXAMPLES=['hrPFxN7Mqe4','r9VVgYNBlFA','yx2yEvgJvqs','bmx1nuOUvbo','nTO8r1gjhSg'].map(id=>'https://www.youtube.com/watch?v='+id).join('\n');
+let token='', connected=false, run=null, pollTimer=null, tickTimer=null, data=null, filter='all';
+const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on'))e[k]=v;else e.setAttribute(k,v)}e.append(...kids.filter(x=>x!=null));return e};
+function toast(msg){const t=el('div',{class:'toast',text:msg});document.body.append(t);setTimeout(()=>t.remove(),2200)}
+function msg(text,cls=''){const m=$('message');m.textContent=text;m.className=cls||'muted'}
+
+function videoId(s){try{const u=new URL(s.trim()),h=u.hostname,p=u.pathname.split('/').filter(Boolean);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||u.port&&!['80','443'].includes(u.port))return null;const id=h==='youtu.be'?p[0]:['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com'].includes(h)?(u.pathname==='/watch'?u.searchParams.get('v'):['shorts','live','embed'].includes(p[0])&&p.length===2?p[1]:null):null;return /^[\w-]{11}$/.test(id||'')?id:null}catch{return null}}
+const canonical=s=>{const id=videoId(s);return id?'https://www.youtube.com/watch?v='+id:null};
+function analyse(){const lines=$('urls').value.split(/\s+/).map(s=>s.trim()).filter(Boolean),seen=new Set(),valid=[];let bad=0,dup=0;for(const s of lines){const c=canonical(s);if(!c){bad++;continue}if(seen.has(c)){dup++;continue}seen.add(c);valid.push(s)}return{lines:lines.length,valid,bad,dup}}
+function lang(){return $('language').value==='custom'?$('custom').value.trim():$('language').value}
+
+/* ───────── URL input ───────── */
+function updateCount(){
+  const a=analyse(),n=a.valid.length,c=$('counter');c.replaceChildren(el('span',{class:'chip '+(n>MAX_URLS?'red':n?'blue':''),text:`${n} / ${MAX_URLS}개`}));
+  if(a.dup)c.append(el('span',{class:'chip amber',text:`중복 ${a.dup}개 제외`}));
+  if(a.bad)c.append(el('span',{class:'chip red',text:`인식 불가 ${a.bad}줄`}));
+  $('meter').classList.toggle('over',n>MAX_URLS);$('meter').firstElementChild.style.width=Math.min(100,n/MAX_URLS*100)+'%';
+  const busy=run&&!run.done;
+  $('start').disabled=!connected||busy||!n||n>MAX_URLS;
+  if(!busy){
+    if(n>MAX_URLS)msg(`한 번에 최대 ${MAX_URLS}개까지 실행할 수 있습니다. ${n-MAX_URLS}개를 줄이거나 나누어 실행하세요.`,'err');
+    else if(!connected&&n)msg('먼저 왼쪽 메뉴에서 GitHub 토큰을 연결하세요.');
+    else if(n)msg(`${n}개 영상 준비됨 · 예상 소요 약 ${eta(n)}`);
+    else msg('');
+  }
+}
+function eta(n){const s=60+n*12;return s<120?'1~2분':`${Math.round(s/60)}분`}
+$('urls').addEventListener('input',updateCount);
+$('example').onclick=()=>{$('urls').value=EXAMPLES;updateCount()};
+$('clear').onclick=()=>{$('urls').value='';updateCount()};
+$('tidy').onclick=()=>{const a=analyse();$('urls').value=a.valid.join('\n');updateCount();toast(`정리 완료: ${a.bad}줄 삭제, 중복 ${a.dup}개 삭제`)};
+$('runner').onchange=()=>{$('runnerHint').hidden=$('runner').value!=='self-hosted'};
+$('language').onchange=()=>{$('custom').hidden=$('language').value!=='custom';if(!$('custom').hidden)$('custom').focus()};
+
+/* ───────── GitHub API ───────── */
+function repoPath(){const o=$('owner').value.trim(),r=$('repo').value.trim();if(!/^[A-Za-z0-9-]{1,39}$/.test(o)||!/^[\w.-]{1,100}$/.test(r))throw Error('저장소 이름 형식이 올바르지 않습니다.');return `/repos/${o}/${r}`}
+async function gh(path,opt={}){
+  if(!token)throw Error('GitHub 토큰을 먼저 입력하세요.');
+  const res=await fetch(API+path,{...opt,headers:{'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.body?{'Content-Type':'application/json'}:{}),...(opt.headers||{})}});
+  if(res.status===204)return null;
+  const d=await res.json().catch(()=>({}));
+  if(!res.ok){const m=d.message||'';const e=Error(
+    res.status===401?'토큰이 올바르지 않거나 만료되었습니다. 새 토큰을 발급해 다시 입력하세요.':
+    res.status===403&&/rate limit/i.test(m)?'GitHub API 요청 한도를 초과했습니다. 잠시 후 다시 시도하세요.':
+    res.status===403?'권한이 없습니다. 토큰에 이 저장소의 Actions: Read and write 권한이 있는지 확인하세요.':
+    res.status===404?'저장소나 워크플로를 찾을 수 없습니다. 저장소 이름과 토큰의 저장소 접근 범위를 확인하세요.':
+    res.status===422?'요청이 거부되었습니다: '+m:`GitHub 오류 (${res.status}) ${m}`);e.status=res.status;throw e}
+  return d;
+}
+function setConn(state,text){connected=state==='ok';$('conn').className='conn '+(state||'');$('connText').textContent=text;$('topConn').textContent=connected?'● 연결됨':'미연결';$('topConn').className='chip '+(connected?'green':'blue');updateCount()}
+$('showToken').onclick=()=>{const t=$('token');t.type=t.type==='password'?'text':'password';$('showToken').textContent=t.type==='password'?'보기':'숨기기'};
+$('toggleRepo').onclick=()=>{$('repoFields').hidden=!$('repoFields').hidden};
+$('token').addEventListener('input',()=>{token=$('token').value.trim();setConn('', token?'연결 확인을 눌러주세요':'토큰을 입력하고 연결을 확인하세요')});
+$('token').addEventListener('keydown',e=>{if(e.key==='Enter')$('connect').click()});
+for(const id of ['owner','repo'])$(id).addEventListener('input',()=>{setConn('','저장소가 바뀌었습니다. 연결 확인을 다시 눌러주세요');const p=$('owner').value.trim()+'/'+$('repo').value.trim();$('repoLink').textContent=p;$('repoLink').href='https://github.com/'+p});
+$('connect').onclick=async()=>{
+  token=$('token').value.trim();if(!token){setConn('bad','토큰을 입력하세요');return}
+  $('connect').disabled=true;setConn('','확인 중…');
+  try{
+    const repo=await gh(repoPath());
+    await gh(repoPath()+'/actions/workflows/'+WORKFLOW);
+    if(repo.permissions&&!repo.permissions.push&&!repo.permissions.admin&&!repo.permissions.maintain)throw Error('이 저장소에 쓰기(실행) 권한이 없습니다. 본인 저장소(Fork)를 사용하세요.');
+    setConn('ok',`연결됨 · ${repo.full_name}${repo.private?' (비공개)':' (공개)'}`);
+    loadHistory();
+  }catch(e){setConn('bad',e.message)}
+  finally{$('connect').disabled=false}
+};
+
+/* ───────── run workflow ───────── */
+const STEP_LABEL={'Set up job':'서버(러너) 준비','Checkout':'코드 내려받기','Set up Python':'Python 설치','Set up Deno (JS runtime for yt-dlp)':'JS 런타임 설치','Install yt-dlp':'yt-dlp 설치','Extract subtitles':'자막 수집 (가장 오래 걸림)','Upload results':'결과 업로드'};
+const STEP_ORDER=['Set up job','Checkout','Set up Python','Set up Deno (JS runtime for yt-dlp)','Install yt-dlp','Extract subtitles','Upload results'];
+
+$('start').onclick=async()=>{
+  const a=analyse(),l=lang();
+  if(!a.valid.length)return msg('유효한 YouTube 영상 URL을 입력하세요.','err');
+  if(a.valid.length>MAX_URLS)return msg(`최대 ${MAX_URLS}개까지 입력할 수 있습니다.`,'err');
+  if(!/^[a-zA-Z]{2,3}(?:-[A-Za-z0-9]{2,12})*$/.test(l))return msg('언어 코드가 올바르지 않습니다. 예: ko, en, zh-Hans','err');
+  const reqId=new Date().toISOString().slice(0,16).replace(/\D/g,'').slice(2)+'-'+(crypto.randomUUID?crypto.randomUUID().slice(0,8):Math.random().toString(36).slice(2,10));
+  $('start').disabled=true;msg('GitHub에 실행 요청 중…');
+  try{
+    const body={ref:'main',return_run_details:true,inputs:{urls:a.valid.join('\n'),language:l,timestamps:$('timestamps').checked,runner:$('runner').value,request_id:reqId}};
+    const repo=await gh(repoPath());body.ref=repo.default_branch||'main';
+    const d=await gh(repoPath()+`/actions/workflows/${WORKFLOW}/dispatches`,{method:'POST',body:JSON.stringify(body),headers:{'X-GitHub-Api-Version':'2026-03-10'}}).catch(async e=>{
+      if(e.status===400||e.status===422){delete body.return_run_details;return gh(repoPath()+`/actions/workflows/${WORKFLOW}/dispatches`,{method:'POST',body:JSON.stringify(body)})}throw e});
+    run={id:d&&d.workflow_run_id,html:d&&d.html_url,reqId,count:a.valid.length,start:Date.now(),done:false,selfHosted:$('runner').value==='self-hosted'};
+    if(!run.id)run.id=await findRun(reqId);
+    msg('실행이 시작되었습니다. 진행 상황을 확인하세요.','ok');
+    startWatching();location.hash='progress';
+  }catch(e){msg(e.message,'err');run=null;updateCount()}
+};
+async function findRun(reqId){
+  for(let i=0;i<15;i++){
+    await new Promise(r=>setTimeout(r,2000));
+    const d=await gh(repoPath()+`/actions/workflows/${WORKFLOW}/runs?event=workflow_dispatch&per_page=20`);
+    const hit=(d.workflow_runs||[]).find(x=>x.display_title==='Subtitles '+reqId);
+    if(hit)return hit.id;
+  }
+  throw Error('실행은 요청했지만 실행 기록을 찾지 못했습니다. 최근 실행 기록에서 확인하세요.');
+}
+function fmtTime(ms){const s=Math.max(0,Math.round(ms/1000));return s<60?`${s}초`:`${Math.floor(s/60)}분 ${String(s%60).padStart(2,'0')}초`}
+function startWatching(){
+  clearTimeout(pollTimer);clearInterval(tickTimer);
+  $('runKv').hidden=false;$('kvReq').textContent=run.reqId||'-';$('kvCount').textContent=run.count?run.count+'개':'-';$('kvEta').textContent=run.count?'약 '+eta(run.count):'-';
+  $('runLink').hidden=false;$('runLink').href=run.html||'#';$('unwatch').hidden=false;$('cancel').hidden=false;
+  setRunState('','실행 요청됨','GitHub가 서버를 배정하고 있습니다…');
+  tickTimer=setInterval(()=>{$('kvElapsed').textContent=fmtTime(Date.now()-run.start)},1000);
+  renderTimeline([]);poll();
+}
+function setRunState(cls,title,sub){$('runState').className='run-state '+cls;$('runTitle').textContent=title;$('runSub').textContent=sub}
+function renderTimeline(steps){
+  const tl=$('timeline');tl.replaceChildren();const map=Object.fromEntries(steps.map(s=>[s.name,s]));
+  for(const name of STEP_ORDER){const s=map[name];let cls='',mark='';
+    if(s){if(s.status==='completed'){cls=s.conclusion==='success'?'done':s.conclusion==='skipped'?'skip':'fail';mark=cls==='done'?'✓':cls==='fail'?'!':''}else if(s.status==='in_progress')cls='now'}
+    tl.append(el('li',{class:cls},el('span',{class:'s',text:mark}),el('span',{text:STEP_LABEL[name]||name})))}
+}
+async function poll(){
+  if(!run||run.done)return;
+  try{
+    const r=await gh(repoPath()+'/actions/runs/'+run.id);
+    run.html=r.html_url;$('runLink').href=r.html_url;
+    if(!run.start||r.run_started_at)run.start=Math.min(run.start||Date.now(),Date.parse(r.run_started_at||r.created_at)||Date.now());
+    let steps=[];try{const j=await gh(repoPath()+`/actions/runs/${run.id}/jobs`);steps=(j.jobs&&j.jobs[0]&&j.jobs[0].steps)||[]}catch{}
+    renderTimeline(steps);
+    if(r.status==='completed'){
+      run.done=true;clearInterval(tickTimer);$('unwatch').hidden=true;$('cancel').hidden=true;
+      $('kvElapsed').textContent=fmtTime(Date.parse(r.updated_at)-Date.parse(r.run_started_at||r.created_at));
+      const ok=r.conclusion==='success';
+      setRunState(ok?'ok':'bad',ok?'완료되었습니다 ✓':({cancelled:'취소되었습니다',timed_out:'시간 초과로 중단되었습니다',failure:'오류로 종료되었습니다'}[r.conclusion]||'종료: '+r.conclusion),ok?'결과를 불러오는 중…':'남아있는 결과가 있으면 불러옵니다. 자세한 원인은 GitHub 로그를 확인하세요.');
+      updateCount();await loadRunResults(run.id,r.html_url);if(ok)setRunState('ok','완료되었습니다 ✓','아래 결과 영역에서 확인·저장하세요.');
+      loadHistory();return;
+    }
+    const cur=steps.find(s=>s.status==='in_progress');
+    const queued=['queued','waiting','pending','requested'].includes(r.status),longWait=queued&&Date.now()-Date.parse(r.created_at)>120000;
+    setRunState('',queued?'대기 중 (서버 배정 대기)':'실행 중',cur?`현재 단계: ${STEP_LABEL[cur.name]||cur.name}`:longWait?(run.selfHosted?'2분 넘게 대기 중입니다. 내 PC 러너가 켜져 있는지(run.cmd 실행) 확인하세요.':'GitHub 서버가 혼잡합니다. 조금 더 기다려 주세요.'):'GitHub Actions에서 처리하고 있습니다.');
+  }catch(e){setRunState('','상태 확인 재시도 중…',e.message)}
+  pollTimer=setTimeout(poll,6000);
+}
+$('unwatch').onclick=()=>{if(!run)return;run.done=true;clearTimeout(pollTimer);clearInterval(tickTimer);setRunState('idle','감시를 중단했습니다','GitHub 작업은 계속 진행됩니다. 나중에 최근 실행 기록에서 결과를 불러오세요.');$('unwatch').hidden=true;$('cancel').hidden=true;updateCount()};
+$('cancel').onclick=async()=>{if(!run)return;$('cancel').disabled=true;try{await gh(repoPath()+`/actions/runs/${run.id}/cancel`,{method:'POST'});setRunState('','취소 요청됨','GitHub가 작업을 멈추는 중입니다…');toast('실행 취소를 요청했습니다')}catch(e){toast(e.message)}finally{$('cancel').disabled=false}};
+
+/* ───────── results: artifact download & unzip ───────── */
+async function loadRunResults(runId,htmlUrl){
+  $('resultSource').textContent='결과 불러오는 중…';
+  try{
+    const a=await gh(repoPath()+`/actions/runs/${runId}/artifacts`);
+    const art=(a.artifacts||[]).find(x=>x.name===ARTIFACT);
+    if(!art)throw Error('이 실행에는 결과 파일이 없습니다.');
+    if(art.expired)throw Error('결과 보관 기간(7일)이 지나 삭제되었습니다.');
+    let buf;
+    try{const res=await fetch(API+repoPath()+`/actions/artifacts/${art.id}/zip`,{headers:{'Authorization':'Bearer '+token}});if(!res.ok)throw Error(res.status);buf=await res.arrayBuffer()}
+    catch{throw Object.assign(Error('브라우저에서 결과 ZIP을 직접 받지 못했습니다.'),{manual:true,url:htmlUrl})}
+    await loadZip(buf,`실행 #${runId}`);
+  }catch(e){
+    $('resultSource').textContent='';
+    const box=$('resultEmpty');box.hidden=false;$('resultBody').hidden=!data;
+    box.replaceChildren(el('b',{text:e.message}),el('br'),
+      el('span',{text:'GitHub 실행 페이지 아래쪽 Artifacts에서 '}),el('code',{text:'youtube-subtitles'}),el('span',{text:' ZIP을 내려받아 아래 상자에 끌어다 놓으세요. '}),
+      htmlUrl?el('a',{href:htmlUrl,target:'_blank',rel:'noopener',text:'GitHub 실행 페이지 열기 ↗'}):null);
+  }
+}
+async function unzip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf);let e=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65600);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw Error('ZIP 파일 형식이 아닙니다.');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={},dec=new TextDecoder();
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true),size=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),off=dv.getUint32(p+42,true);
+    const name=dec.decode(u8.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+    const start=off+30+dv.getUint16(off+26,true)+dv.getUint16(off+28,true),raw=u8.slice(start,start+size);
+    files[name]=async()=>method===0?raw:method===8?new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()):(()=>{throw Error('지원하지 않는 압축 방식')})();
+  }
+  return files;
+}
+async function loadZip(buf,source){
+  const head=new Uint8Array(buf.slice(0,2));
+  let json;
+  if(head[0]===0x50&&head[1]===0x4b){const files=await unzip(buf);const key=Object.keys(files).find(k=>k.split('/').pop()==='results.json');if(!key)throw Error('ZIP 안에 results.json이 없습니다.');json=new TextDecoder().decode(await files[key]())}
+  else json=new TextDecoder().decode(buf);
+  const d=JSON.parse(json.replace(/^﻿/,''));
+  if(d.fatal_error&&!(d.records||[]).length)throw Error('수집 오류: '+d.fatal_error);
+  showResults(d,source);
+}
+$('zipFile').onchange=async e=>{const f=e.target.files[0];if(f)await openFile(f);e.target.value=''};
+const drop=$('drop');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',async e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)await openFile(f)});
+async function openFile(f){try{await loadZip(await f.arrayBuffer(),f.name);toast('결과를 불러왔습니다');location.hash='results'}catch(e){toast(e.message||'파일을 읽지 못했습니다')}}
+
+/* ───────── results: render ───────── */
+const STATUS={ok:'완료',error:'실패',no_subtitles:'자막 없음',invalid:'잘못된 URL',duplicate:'중복',stopped:'미처리'};
+const KIND={manual:'수동 자막',auto:'자동 생성 자막',unknown:'출처 미확인'};
+const fmt=v=>v===null||v===undefined||v===''?'미확인':String(v);
+const date=v=>/^\d{8}$/.test(v||'')?v.slice(0,4)+'-'+v.slice(4,6)+'-'+v.slice(6):fmt(v);
+const dur=v=>Number.isFinite(v)?[Math.floor(v/3600),Math.floor(v%3600/60),Math.floor(v%60)].map(x=>String(x).padStart(2,'0')).join(':'):'미확인';
+const num=v=>Number.isFinite(v)?v.toLocaleString('ko-KR'):'미확인';
+const bad=r=>['error','no_subtitles','stopped'].includes(r.status), skip=r=>['invalid','duplicate'].includes(r.status);
+
+function block(r){
+  const m=r.meta||{},out=['='.repeat(70),`[${String(r.index).padStart(3,'0')}] ${fmt(m.title)}`,'='.repeat(70),
+    `제목: ${fmt(m.title)}`,`URL: ${fmt(m.url)}`,`입력 URL: ${fmt(r.input_url)}`,`영상 ID: ${fmt(m.id)}`,`채널: ${fmt(m.channel||m.uploader)}`,`채널 URL: ${fmt(m.channel_url)}`,
+    `게시일: ${date(m.upload_date)}`,`영상 길이: ${dur(m.duration)}`,`조회수: ${fmt(m.view_count)}`,`좋아요: ${fmt(m.like_count)}`,`수집 시각: ${fmt(m.collected_at)}`,
+    `자막 언어: ${fmt(r.language)}`,`자막 유형: ${KIND[r.kind]||'미확인'}`,`상태: ${STATUS[r.status]||r.status}`];
+  if($('description').checked&&m.description)out.push('','[영상 설명]',m.description);
+  if(r.status==='ok')out.push('','[자막 본문]',r.text||'');
+  else{out.push('','[수집 결과]',r.error||STATUS[r.status]||r.status);if(m.available_manual?.length)out.push('수동 자막 언어: '+m.available_manual.join(', '));if(m.available_auto?.length)out.push('자동 자막 언어: '+m.available_auto.slice(0,30).join(', ')+(m.available_auto.length>30?' …':''))}
+  return out.join('\n');
+}
+function allText(){const rs=data.records,ok=rs.filter(r=>r.status==='ok').length;
+  return ['YouTube 자막 수집 결과',`생성 시각: ${new Date().toLocaleString('ko-KR')}`,`요청 ID: ${fmt(data.request_id)} · 언어: ${fmt(data.language)} · 시간 정보: ${data.timestamps?'포함':'미포함'}`,`전체 ${rs.length}개 / 성공 ${ok}개 / 실패·기타 ${rs.length-ok}개`,'',...rs.map(block)].join('\n\n')}
+
+function showResults(d,source){
+  data=d;$('resultEmpty').hidden=true;$('resultBody').hidden=false;
+  $('resultSource').textContent=`출처: ${source}${d.generated_at?' · 생성 '+new Date(d.generated_at).toLocaleString('ko-KR'):''}${d.yt_dlp_version?' · yt-dlp '+d.yt_dlp_version:''}`;
+  const rs=d.records||[];
+  $('sTotal').textContent=rs.length;$('sOk').textContent=rs.filter(r=>r.status==='ok').length;$('sBad').textContent=rs.filter(r=>!['ok'].includes(r.status)).length;
+  $('sChars').textContent=rs.reduce((s,r)=>s+(r.text||'').length,0).toLocaleString('ko-KR');
+  const blocked=rs.filter(r=>(r.reason||'').includes('봇으로')).length;
+  $('botWarn').hidden=!blocked;$('botCount').textContent=blocked;
+  renderCards();
+}
+function renderCards(){
+  const q=$('search').value.trim().toLowerCase(),box=$('cards');box.replaceChildren();
+  const list=(data.records||[]).filter(r=>filter==='all'||filter==='ok'&&r.status==='ok'||filter==='bad'&&bad(r)||filter==='skip'&&skip(r))
+    .filter(r=>!q||[r.meta?.title,r.meta?.channel,r.meta?.uploader,r.input_url,r.text].some(x=>(x||'').toLowerCase().includes(q)));
+  if(!list.length){box.append(el('div',{class:'empty',text:'조건에 맞는 영상이 없습니다.'}));return}
+  for(const r of list){
+    const m=r.meta||{},id=m.id||videoId(m.url||r.input_url||'');
+    const th=id?el('img',{class:'thumb',src:`https://i.ytimg.com/vi/${id}/mqdefault.jpg`,alt:'',loading:'lazy',referrerpolicy:'no-referrer'}):el('div',{class:'thumb ph',text:'미리보기 없음'});
+    if(id)th.onerror=()=>th.replaceWith(el('div',{class:'thumb ph',text:'미리보기 없음'}));
+    const link=canonical(m.url||r.input_url||'');
+    const h=el('h3',{},el('span',{class:'muted',text:`${r.index}. `}),link?el('a',{href:link,target:'_blank',rel:'noopener',text:m.title||link}):el('span',{text:m.title||r.input_url}));
+    const meta=el('div',{class:'meta'});
+    if(m.channel||m.uploader)meta.append(el('span',{text:'📺 '+(m.channel||m.uploader)}));
+    if(m.upload_date)meta.append(el('span',{text:'📅 '+date(m.upload_date)}));
+    if(Number.isFinite(m.duration))meta.append(el('span',{text:'⏱ '+dur(m.duration)}));
+    if(Number.isFinite(m.view_count))meta.append(el('span',{text:'👁 '+num(m.view_count)}));
+    if(r.status==='ok')meta.append(el('span',{text:`💬 ${r.language} · ${KIND[r.kind]||''} · ${(r.text||'').length.toLocaleString('ko-KR')}자`}));
+    const body=el('div',{},h,meta);
+    if(r.status==='ok')body.append(el('div',{class:'excerpt',text:(r.text||'').slice(0,300)}));
+    else{const reason=(r.reason||r.error||STATUS[r.status]||'').split('\n\n[상세]')[0];body.append(el('div',{class:'reason'+(r.status==='no_subtitles'||r.status==='duplicate'?' amber':''),text:reason}));
+      const av=[...(m.available_manual||[]).map(x=>x+'(수동)'),...(m.available_auto||[]).filter(x=>!x.includes('-')||x.endsWith('-orig')).slice(0,12).map(x=>x+'(자동)')];
+      if(r.status==='no_subtitles'&&av.length)body.append(el('div',{class:'meta',text:'이용 가능한 자막: '+av.join(', ')}))}
+    const act=el('div',{class:'actions'},el('span',{class:'st '+r.status,text:STATUS[r.status]||r.status}));
+    if(r.status==='ok')act.append(el('button',{class:'btn sm primary',type:'button',text:'자막 보기',onclick:()=>openViewer(r)}));
+    act.append(el('button',{class:'btn sm',type:'button',text:'TXT',onclick:()=>download(block(r),fileName(r))}));
+    if(r.status!=='ok'&&r.error&&r.error.includes('[상세]'))act.append(el('button',{class:'btn sm ghost',type:'button',text:'오류 상세',onclick:()=>openViewer(r,true)}));
+    box.append(el('div',{class:'card'},th,body,act));
+  }
+}
+$('filters').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;for(const x of $('filters').children)x.classList.toggle('on',x===b);renderCards()};
+$('search').addEventListener('input',()=>data&&renderCards());
+
+/* viewer */
+let vRec=null;
+function openViewer(r,err=false){vRec=r;const m=r.meta||{};$('vTitle').textContent=m.title||r.input_url;
+  $('vMeta').replaceChildren(...[m.channel||m.uploader,m.upload_date&&date(m.upload_date),Number.isFinite(m.duration)&&dur(m.duration),r.language&&`${r.language} · ${KIND[r.kind]||''}`].filter(Boolean).map(t=>el('span',{text:t})));
+  $('vSearch').value='';$('vText').textContent=err?r.error:r.text;$('vText').dataset.raw=err?r.error:r.text;$('viewer').showModal()}
+$('vClose').onclick=()=>$('viewer').close();
+$('viewer').addEventListener('click',e=>{if(e.target===$('viewer'))$('viewer').close()});
+$('vSearch').addEventListener('input',()=>{const raw=$('vText').dataset.raw||'',q=$('vSearch').value.trim(),pre=$('vText');pre.replaceChildren();if(!q){pre.textContent=raw;return}
+  const lo=raw.toLowerCase(),ql=q.toLowerCase();let i=0,first=null;for(;;){const j=lo.indexOf(ql,i);if(j<0){pre.append(raw.slice(i));break}pre.append(raw.slice(i,j));const mk=el('mark',{text:raw.slice(j,j+q.length)});first=first||mk;pre.append(mk);i=j+q.length}first&&first.scrollIntoView({block:'center'})});
+$('vCopy').onclick=()=>copy($('vText').dataset.raw||'');
+$('vSave').onclick=()=>vRec&&download(block(vRec),fileName(vRec));
+
+/* downloads */
+const safe=s=>String(s).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,80).replace(/[. ]+$/,'')||'video';
+const stamp=()=>new Date().toISOString().slice(0,16).replace(/[:T]/g,'-');
+const fileName=r=>`${String(r.index).padStart(3,'0')}_${safe(r.meta?.title||r.status)}.txt`;
+function download(text,name,type='text/plain',bom=true){const u=URL.createObjectURL(new Blob([bom?'﻿':'',text],{type:type+';charset=utf-8'})),a=el('a',{href:u,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('클립보드에 복사했습니다')}catch{toast('복사하지 못했습니다. 저장 기능을 이용하세요.')}}
+$('saveAll').onclick=()=>download(allText(),`youtube_subtitles_${stamp()}.txt`);
+$('saveJson').onclick=()=>download(JSON.stringify(data,null,2),`youtube_subtitles_${stamp()}.json`,'application/json',false);
+$('copyAll').onclick=()=>copy(allText());
+$('saveCsv').onclick=()=>{const cols=[['번호',r=>r.index],['상태',r=>STATUS[r.status]||r.status],['제목',r=>r.meta?.title],['채널',r=>r.meta?.channel||r.meta?.uploader],['게시일',r=>r.meta?.upload_date?date(r.meta.upload_date):''],['길이(초)',r=>r.meta?.duration],['조회수',r=>r.meta?.view_count],['좋아요',r=>r.meta?.like_count],['URL',r=>r.meta?.url||r.input_url],['자막 언어',r=>r.language],['자막 유형',r=>KIND[r.kind]||''],['자막 글자 수',r=>(r.text||'').length],['사유',r=>r.status==='ok'?'':(r.reason||r.error||'').split('\n\n[상세]')[0]],['자막 본문',r=>r.text||'']];
+  const q=v=>{v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  download([cols.map(c=>c[0]).join(','),...data.records.map(r=>cols.map(c=>q(c[1](r))).join(','))].join('\r\n'),`youtube_subtitles_${stamp()}.csv`,'text/csv')};
+
+/* ───────── history ───────── */
+async function loadHistory(){
+  const box=$('historyBody');if(!connected){box.textContent='토큰을 연결하면 표시됩니다.';return}
+  box.textContent='불러오는 중…';
+  try{
+    const d=await gh(repoPath()+`/actions/workflows/${WORKFLOW}/runs?per_page=10`);
+    const runs=d.workflow_runs||[];if(!runs.length){box.textContent='아직 실행 기록이 없습니다.';return}
+    const t=el('table',{class:'history'},el('thead',{},el('tr',{},...['시작 시각','요청 ID','상태','소요',''].map(x=>el('th',{text:x})))));const tb=el('tbody');
+    for(const r of runs){
+      const st=r.status!=='completed'?['진행 중','blue']:r.conclusion==='success'?['완료','green']:r.conclusion==='cancelled'?['취소','amber']:['실패','red'];
+      const took=r.status==='completed'?fmtTime(Date.parse(r.updated_at)-Date.parse(r.run_started_at||r.created_at)):'-';
+      const act=el('td',{style:'text-align:right;white-space:nowrap'});
+      if(r.status==='completed')act.append(el('button',{class:'btn sm primary',type:'button',text:'결과 불러오기',onclick:async()=>{location.hash='results';await loadRunResults(r.id,r.html_url)}}));
+      else act.append(el('button',{class:'btn sm',type:'button',text:'진행 보기',onclick:()=>{run={id:r.id,html:r.html_url,reqId:r.display_title.replace(/^Subtitles /,''),start:Date.parse(r.run_started_at||r.created_at),done:false};startWatching();location.hash='progress'}}));
+      act.append(' ',el('a',{class:'btn sm ghost',href:r.html_url,target:'_blank',rel:'noopener',text:'↗'}));
+      tb.append(el('tr',{},el('td',{text:new Date(r.created_at).toLocaleString('ko-KR')}),el('td',{text:r.display_title.replace(/^Subtitles /,'')}),el('td',{},el('span',{class:'chip '+st[1],text:st[0]})),el('td',{text:took}),act));
+    }
+    t.append(tb);box.replaceChildren(t);
+  }catch(e){box.textContent=e.message}
+}
+$('loadHistory').onclick=loadHistory;
+
+/* ───────── layout ───────── */
+$('menu').onclick=()=>document.body.classList.toggle('side-open');
+document.addEventListener('click',e=>{if(document.body.classList.contains('side-open')&&!e.target.closest('#sidebar')&&e.target.id!=='menu')document.body.classList.remove('side-open')});
+$('nav').addEventListener('click',()=>document.body.classList.remove('side-open'));
+const secs=['collect','progress','results','history','guide','token-guide','faq'].map($);
+if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)for(const a of $('nav').children)a.classList.toggle('active',a.getAttribute('href')==='#'+e.target.id)},{rootMargin:'-30% 0px -60% 0px'});secs.forEach(s=>io.observe(s))}
+window.addEventListener('beforeunload',e=>{if(run&&!run.done){e.preventDefault();e.returnValue=''}});
+updateCount();
+</script>
+</body>
+</html>

@@ -16,6 +16,11 @@ on:
         description: 'Include timestamps'
         type: boolean
         default: false
+      runner:
+        description: 'Where to run: github (GitHub-hosted) or self-hosted (your own PC runner)'
+        type: choice
+        options: [github, self-hosted]
+        default: github
       request_id:
         description: 'Request identifier (set automatically by the web page)'
         type: string
@@ -26,8 +31,11 @@ permissions:
 
 jobs:
   extract:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'self-hosted' && 'self-hosted' || 'ubuntu-latest' }}
     timeout-minutes: 120
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: 'utf-8'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,6 +43,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
+        if: inputs.runner != 'self-hosted'   # self-hosted: uses the PC's own Python 3.10+
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
